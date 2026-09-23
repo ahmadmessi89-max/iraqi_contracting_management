@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Top Level Menu: Iraqi Contracting Management -->
+    <menuitem id="menu_contracting_root"
+              name="إدارة المقاولات"
+              web_icon="iraqi_contracting_management,static/description/icon.png"
+              groups="iraqi_contracting_management.group_contracting_site_engineer"
+              sequence="25"/>
+
+    <!-- 1. Projects & BOQ Category -->
+    <menuitem id="menu_contracting_projects_category"
+              name="المشاريع وجداول الكميات"
+              parent="menu_contracting_root"
+              sequence="10"/>
+
+    <menuitem id="menu_contracting_projects_dashboard_view"
+              name="لوحة متابعة المشاريع (تفاعلية)"
+              parent="menu_contracting_projects_category"
+              action="action_contracting_projects_dashboard"
+              sequence="5"/>
+
+    <menuitem id="menu_contracting_projects_view"
+              name="المشاريع الإنشائية"
+              parent="menu_contracting_projects_category"
+              action="action_contracting_projects_dashboard"
+              sequence="10"/>
+
+    <menuitem id="menu_contracting_boq_list"
+              name="جدول الكميات والتسعير (BOQ)"
+              parent="menu_contracting_projects_category"
+              action="action_contracting_project_boq"
+              sequence="20"/>
+
+    <menuitem id="menu_contracting_boq_packages_menu"
+              name="حزم العمل (BOQ Packages)"
+              parent="menu_contracting_projects_category"
+              action="action_contracting_boq_package"
+              sequence="30"/>
+
+    <!-- 2. Variation Orders Category -->
+    <menuitem id="menu_contracting_variation_orders_category"
+              name="أوامر الغيار"
+              parent="menu_contracting_root"
+              sequence="20"/>
+
+    <menuitem id="menu_contracting_vo_list"
+              name="أوامر الغيار (Variation Orders)"
+              parent="menu_contracting_variation_orders_category"
+              action="action_contracting_variation_order"
+              sequence="10"/>
+
+    <!-- 3. Interim Payment Certificates Category (الذرعات والسلف المنجزة) -->
+    <menuitem id="menu_contracting_ipc_category"
+              name="الذرعات والسلف المنجزة"
+              parent="menu_contracting_root"
+              sequence="30"/>
+
+    <menuitem id="menu_contracting_client_ipc_menu"
+              name="سلف رب العمل (Client IPCs)"
+              parent="menu_contracting_ipc_category"
+              action="action_contracting_client_ipc"
+              sequence="10"/>
+
+    <menuitem id="menu_contracting_subcontractor_ipc_menu"
+              name="ذرعات المقاولين الثانويين (Subcontractor IPCs)"
+              parent="menu_contracting_ipc_category"
+              action="action_contracting_subcontractor_ipc"
+              sequence="20"/>
+
+    <!-- 4. Site Operations (الإدخال المخزني وذمة المهندس) -->
+    <menuitem id="menu_contracting_site_operations_category"
+              name="العمليات الموقعية والمخازن"
+              parent="menu_contracting_root"
+              sequence="35"/>
+
+    <menuitem id="menu_contracting_site_delivery_menu"
+              name="إدخال مخزني موقعي (Site Deliveries)"
+              parent="menu_contracting_site_operations_category"
+              action="action_contracting_site_delivery"
+              sequence="10"/>
+
+    <menuitem id="menu_contracting_petty_cash_menu"
+              name="سلفة نقدية موقعية / ذمة المهندس (Petty Cash)"
+              parent="menu_contracting_site_operations_category"
+              action="action_contracting_petty_cash"
+              sequence="20"/>
+
+    <!-- 5. Cost Control & Analytics Category -->
+    <menuitem id="menu_contracting_cost_control_category"
+              name="الرقابة والتكاليف التحليلية"
+              parent="menu_contracting_root"
+              sequence="40"/>
+
+    <menuitem id="menu_contracting_boq_analytics_menu"
+              name="متابعة وتحليل موازنات البنود"
+              parent="menu_contracting_cost_control_category"
+              action="action_contracting_project_boq"
+              sequence="10"/>
+
+    <menuitem id="menu_contracting_cost_elements_menu"
+              name="عناصر التكلفة الإنشائية"
+              parent="menu_contracting_cost_control_category"
+              action="action_contracting_cost_element"
+              sequence="20"/>
+
+    <!-- 6. Configuration Menu -->
+    <menuitem id="menu_contracting_config_category"
+              name="التهيئة والإعدادات"
+              parent="menu_contracting_root"
+              sequence="90"
+              groups="iraqi_contracting_management.group_contracting_financial_auditor,base.group_system"/>
+
+    <menuitem id="menu_contracting_settings_menu"
+              name="إعدادات الحسابات والأمانات"
+              parent="menu_contracting_config_category"
+              action="action_contracting_config_settings"
+              sequence="10"/>
+</odoo>
