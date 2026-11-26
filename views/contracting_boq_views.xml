@@ -81,12 +81,40 @@
                                 </group>
                                 <group string="متابعة التكاليف الفعلية والمحجوزة">
                                     <field name="committed_cost_amount" widget="monetary"/>
-                                    <field name="actual_cost_amount" widget="monetary"/>
+                                    <field name="material_consumed_amount" widget="monetary"/>
+                                    <field name="subcontractor_executed_amount" widget="monetary"/>
+                                    <field name="actual_cost_amount" widget="monetary" style="font-weight: bold;"/>
                                     <field name="total_incurred_cost" widget="monetary"/>
                                     <field name="remaining_budget" widget="monetary"/>
                                     <field name="budget_consumed_percent" widget="progressbar"/>
                                 </group>
                             </group>
+                        </page>
+
+                        <page string="تحليل المواد والمكونات المعيارية (BOM)" name="material_bom">
+                            <field name="material_line_ids">
+                                <list editable="bottom">
+                                    <field name="product_id"/>
+                                    <field name="uom_id"/>
+                                    <field name="standard_qty_per_unit"/>
+                                    <field name="planned_total_qty"/>
+                                    <field name="standard_unit_cost" widget="monetary"/>
+                                    <field name="estimated_subtotal" widget="monetary" sum="إجمالي تكلفة المواد"/>
+                                </list>
+                            </field>
+                        </page>
+
+                        <page string="أذونات صرف المواد المصروفة من المخزن" name="requisitions">
+                            <field name="requisition_line_ids" readonly="1">
+                                <list>
+                                    <field name="requisition_id"/>
+                                    <field name="product_id"/>
+                                    <field name="uom_id"/>
+                                    <field name="issued_qty"/>
+                                    <field name="unit_cost" widget="monetary"/>
+                                    <field name="subtotal" widget="monetary" sum="إجمالي المصروف"/>
+                                </list>
+                            </field>
                         </page>
 
                         <page string="متابعة الذرعات الشهرية ونسب الإنجاز" name="progress_tracking">

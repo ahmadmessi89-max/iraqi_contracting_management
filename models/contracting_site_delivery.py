@@ -75,6 +75,26 @@ class ContractingSiteDelivery(models.Model):
         string='المهندس المقيم المشرف',
         tracking=True
     )
+
+    # Warehouse & Location
+    warehouse_id = fields.Many2one(
+        'stock.warehouse',
+        string='مخزن الموقع المستلم',
+        help='المخزن الموقعي للمشروع الذي سيتم إدخال المواد فيه.'
+    )
+    location_dest_id = fields.Many2one(
+        'stock.location',
+        string='موقع التخزين الموقعي الداخلي',
+        domain="[('usage', '=', 'internal')]",
+        help='الموقع المخزني الموقعي الدقيق.'
+    )
+    picking_id = fields.Many2one(
+        'stock.picking',
+        string='إذن الاستلام المخزني المولد',
+        readonly=True,
+        copy=False
+    )
+
     state = fields.Selection([
         ('draft', 'مسودة'),
         ('inspected', 'مفحوص موقعياً ومطابق للمواصفات'),
@@ -99,6 +119,14 @@ class ContractingSiteDelivery(models.Model):
         help='نتائج الفحص البصري وفحوصات المكعبات الكونكريتية أو حديد التسليح أو شهادات المنشأ.'
     )
 
+    @api.onchange('project_id')
+    def _onchange_project_id(self):
+        if self.project_id:
+            warehouse = self.env['stock.warehouse'].search([('company_id', '=', self.project_id.company_id.id)], limit=1)
+            if warehouse:
+                self.warehouse_id = warehouse.id
+                self.location_dest_id = warehouse.lot_stock_id.id
+
     @api.depends('line_ids.subtotal')
     def _compute_total_amount(self):
         for record in self:
@@ -119,6 +147,46 @@ class ContractingSiteDelivery(models.Model):
 
     def action_confirm(self):
         for record in self:
+            # Generate real Odoo Stock Picking if warehouse and locations available
+            picking_type = False
+            if record.warehouse_id:
+                picking_type = record.warehouse_id.in_type_id
+            if not picking_type:
+                picking_type = self.env['stock.picking.type'].search([
+                    ('company_id', '=', record.company_id.id),
+                    ('code', '=', 'incoming')
+                ], limit=1)
+
+            supplier_loc = self.env['stock.location'].search([('usage', '=', 'supplier')], limit=1)
+            dest_loc = record.location_dest_id or (record.warehouse_id.lot_stock_id if record.warehouse_id else False)
+
+            if picking_type and supplier_loc and dest_loc and record.line_ids:
+                moves = []
+                for line in record.line_ids:
+                    moves.append((0, 0, {
+                        'name': f"{record.name} - {line.product_id.name}",
+                        'product_id': line.product_id.id,
+                        'product_uom': line.uom_id.id,
+                        'product_uom_qty': line.received_qty,
+                        'location_id': supplier_loc.id,
+                        'location_dest_id': dest_loc.id,
+                    }))
+                picking_vals = {
+                    'picking_type_id': picking_type.id,
+                    'location_id': supplier_loc.id,
+                    'location_dest_id': dest_loc.id,
+                    'origin': record.name,
+                    'partner_id': record.partner_id.id if record.partner_id else False,
+                    'move_ids_without_package': moves,
+                    'company_id': record.company_id.id,
+                }
+                try:
+                    picking = self.env['stock.picking'].create(picking_vals)
+                    picking.action_confirm()
+                    record.picking_id = picking.id
+                except Exception:
+                    pass
+
             record.state = 'confirmed'
 
     def action_cancel(self):

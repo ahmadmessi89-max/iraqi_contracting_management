@@ -51,6 +51,9 @@
                         <group string="بيانات الوصل والمهندس المستلم">
                             <field name="date" readonly="state == 'confirmed'"/>
                             <field name="delivery_note_ref" readonly="state == 'confirmed'"/>
+                            <field name="warehouse_id" readonly="state == 'confirmed'"/>
+                            <field name="location_dest_id" readonly="state == 'confirmed'"/>
+                            <field name="picking_id" readonly="1"/>
                             <field name="receiving_engineer_id" readonly="state == 'confirmed'"/>
                             <field name="resident_engineer_id" readonly="state == 'confirmed'"/>
                             <field name="currency_id" invisible="1"/>

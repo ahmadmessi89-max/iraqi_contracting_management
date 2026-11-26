@@ -297,6 +297,30 @@ class ContractingProjectBoq(models.Model):
         'boq_id',
         string='أسطر الذرعات والسلف المنجزة'
     )
+    material_line_ids = fields.One2many(
+        'contracting.boq.material.line',
+        'boq_id',
+        string='تحليل المواد والمكونات المعيارية (BOQ Material BOM)'
+    )
+    requisition_line_ids = fields.One2many(
+        'contracting.material.requisition.line',
+        'boq_id',
+        string='أذونات صرف المواد المصروفة من المخزن'
+    )
+    material_consumed_amount = fields.Monetary(
+        string='كلفة المواد المصروفة من المخازن',
+        currency_field='currency_id',
+        compute='_compute_cost_tracking',
+        store=True,
+        help='إجمالي كلفة المواد الإنشائية المصروفة فعلياً من مخزن الموقع على هذا البند.'
+    )
+    subcontractor_executed_amount = fields.Monetary(
+        string='كلفة ذرعات مقاولي الباطن',
+        currency_field='currency_id',
+        compute='_compute_cost_tracking',
+        store=True,
+        help='إجمالي مبالغ الذرعات المصادق عليها لمقاولي الباطن المنفذين لهذا البند.'
+    )
 
     # Computes
     @api.depends('vo_line_ids', 'vo_line_ids.vo_id.state', 'vo_line_ids.delta_qty')
@@ -325,6 +349,8 @@ class ContractingProjectBoq(models.Model):
 
     @api.depends('purchase_order_line_ids.price_subtotal', 'purchase_order_line_ids.order_id.state',
                  'purchase_order_line_ids.qty_invoiced', 'purchase_order_line_ids.product_qty',
+                 'requisition_line_ids.subtotal', 'requisition_line_ids.requisition_id.state',
+                 'ipc_line_ids.current_amount', 'ipc_line_ids.ipc_id.state', 'ipc_line_ids.ipc_id.ipc_type',
                  'total_estimated_budget')
     def _compute_cost_tracking(self):
         for record in self:
@@ -332,19 +358,33 @@ class ContractingProjectBoq(models.Model):
                 lambda l: l.order_id.state in ['purchase', 'done']
             )
             committed = 0.0
-            actual = 0.0
+            actual_po = 0.0
             for line in po_lines:
                 if line.product_qty > 0:
                     uninvoiced_ratio = max(0.0, (line.product_qty - line.qty_invoiced) / line.product_qty)
                     invoiced_ratio = min(1.0, line.qty_invoiced / line.product_qty)
                     committed += line.price_subtotal * uninvoiced_ratio
-                    actual += line.price_subtotal * invoiced_ratio
+                    actual_po += line.price_subtotal * invoiced_ratio
                 else:
                     committed += line.price_subtotal
 
+            # Material Consumed from Site/Central Warehouses
+            issued_reqs = record.requisition_line_ids.filtered(
+                lambda r: r.requisition_id.state == 'issued'
+            )
+            mat_consumed = sum(issued_reqs.mapped('subtotal'))
+
+            # Subcontractor IPCs executed
+            sub_ipcs = record.ipc_line_ids.filtered(
+                lambda l: l.ipc_id.ipc_type == 'subcontractor' and l.ipc_id.state in ['approved', 'invoiced']
+            )
+            sub_executed = sum(sub_ipcs.mapped('current_amount'))
+
             record.committed_cost_amount = committed
-            record.actual_cost_amount = actual
-            record.total_incurred_cost = committed + actual
+            record.material_consumed_amount = mat_consumed
+            record.subcontractor_executed_amount = sub_executed
+            record.actual_cost_amount = actual_po + mat_consumed + sub_executed
+            record.total_incurred_cost = committed + record.actual_cost_amount
             record.remaining_budget = record.total_estimated_budget - record.total_incurred_cost
             record.cost_variance_amount = record.total_estimated_budget - record.total_incurred_cost
             if record.total_estimated_budget > 0:
@@ -416,3 +456,82 @@ class ContractingProjectBoq(models.Model):
     def action_reset_draft(self):
         for record in self:
             record.state = 'draft'
+
+
+class ContractingBoqMaterialLine(models.Model):
+    _name = 'contracting.boq.material.line'
+    _description = 'تحليل مكونات ومواد بند جدول الكميات (BOQ Material BOM Breakdown)'
+    _order = 'id'
+
+    boq_id = fields.Many2one(
+        'contracting.project.boq',
+        string='فقرة جدول الكميات',
+        required=True,
+        ondelete='cascade'
+    )
+    project_id = fields.Many2one(
+        'project.project',
+        related='boq_id.project_id',
+        store=True,
+        readonly=True
+    )
+    currency_id = fields.Many2one(
+        'res.currency',
+        related='boq_id.currency_id',
+        store=True,
+        readonly=True
+    )
+    product_id = fields.Many2one(
+        'product.product',
+        string='المادة الإنشائية',
+        required=True,
+        help='المادة الخام المستهلكة في هذه الفقرة (سمنت، حديد، رمل، طابوق، كابلات).'
+    )
+    uom_id = fields.Many2one(
+        'uom.uom',
+        string='وحدة القياس للمادة',
+        required=True
+    )
+    standard_qty_per_unit = fields.Float(
+        string='الكمية المعيارية للوحدة الواحدة',
+        digits='Product Unit of Measure',
+        required=True,
+        default=1.0,
+        help='كمية المادة المطلوبة لإنجاز وحدة واحدة من فقرة جدول الكميات (مثلاً: 350 كغم سمنت لكل 1 م3 كونكريت).'
+    )
+    planned_total_qty = fields.Float(
+        string='إجمالي الكمية المخططة للمشروع',
+        digits='Product Unit of Measure',
+        compute='_compute_planned_qty',
+        store=True,
+        help='إجمالي احتياج المشروع من هذه المادة = كمية الفقرة المعدلة × الكمية المعيارية للوحدة.'
+    )
+    standard_unit_cost = fields.Monetary(
+        string='كلفة وحدة المادة التقديرية',
+        currency_field='currency_id',
+        default=0.0
+    )
+    estimated_subtotal = fields.Monetary(
+        string='إجمالي كلفة المادة التقديرية',
+        currency_field='currency_id',
+        compute='_compute_subtotal',
+        store=True
+    )
+
+    @api.onchange('product_id')
+    def _onchange_product_id(self):
+        if self.product_id:
+            self.uom_id = self.product_id.uom_id
+            self.standard_unit_cost = self.product_id.standard_price
+
+    @api.depends('standard_qty_per_unit', 'boq_id.revised_contract_qty')
+    def _compute_planned_qty(self):
+        for line in self:
+            contract_qty = line.boq_id.revised_contract_qty if line.boq_id else 0.0
+            line.planned_total_qty = contract_qty * line.standard_qty_per_unit
+
+    @api.depends('planned_total_qty', 'standard_unit_cost')
+    def _compute_subtotal(self):
+        for line in self:
+            line.estimated_subtotal = line.planned_total_qty * line.standard_unit_cost
+

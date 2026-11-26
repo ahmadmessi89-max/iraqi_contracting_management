@@ -29,6 +29,7 @@
         'project',
         'account',
         'purchase',
+        'stock',
         'analytic',
         'hr',
     ],
@@ -42,6 +43,11 @@
         'data/contracting_sequence_data.xml',
         
         # Views
+        'views/contracting_subcontract_views.xml',
+        'views/contracting_material_requisition_views.xml',
+        'views/contracting_residential_compound_views.xml',
+        'views/hotel_daily_revenue_views.xml',
+        'views/contracting_cash_flow_views.xml',
         'views/contracting_boq_views.xml',
         'views/contracting_variation_order_views.xml',
         'views/contracting_interim_payment_views.xml',

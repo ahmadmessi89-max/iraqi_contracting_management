@@ -58,6 +58,7 @@
                             <field name="ipc_type" widget="radio" readonly="state != 'draft'"/>
                             <field name="project_id" readonly="state != 'draft'"/>
                             <field name="partner_id" readonly="state != 'draft'"/>
+                            <field name="subcontract_id" invisible="ipc_type != 'subcontractor'" readonly="state != 'draft'"/>
                             <field name="sequence_in_project" readonly="state in ('approved', 'invoiced')"/>
                         </group>
                         <group string="الفترة الزمنية والإشراف الهيكلي">
@@ -117,6 +118,13 @@
                                         <field name="retention_percent" class="oe_inline" readonly="state in ('approved', 'invoiced')"/> %
                                         <span class="oe_grey">المبلغ: </span>
                                         <field name="retention_amount" class="oe_inline" widget="monetary"/>
+                                    </div>
+
+                                    <label for="tax_deduction_percent" string="الاستقطاع الضريبي المباشر (العراق)" invisible="ipc_type != 'subcontractor'"/>
+                                    <div class="o_row" invisible="ipc_type != 'subcontractor'">
+                                        <field name="tax_deduction_percent" class="oe_inline" readonly="state in ('approved', 'invoiced')"/> %
+                                        <span class="oe_grey">المبلغ: </span>
+                                        <field name="tax_deduction_amount" class="oe_inline" widget="monetary"/>
                                     </div>
 
                                     <field name="other_deductions_amount" widget="monetary" readonly="state in ('approved', 'invoiced')"/>

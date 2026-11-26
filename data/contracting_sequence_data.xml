@@ -54,5 +54,32 @@
             <field name="padding">4</field>
             <field name="company_id" eval="False"/>
         </record>
+
+        <!-- Sequence for Subcontract Agreement (عقود مقاولي الباطن) -->
+        <record id="seq_contracting_subcontract_agreement" model="ir.sequence">
+            <field name="name">Iraqi Subcontract Agreement Sequence</field>
+            <field name="code">contracting.subcontract.agreement</field>
+            <field name="prefix">SUB-CTR/%(year)s/</field>
+            <field name="padding">4</field>
+            <field name="company_id" eval="False"/>
+        </record>
+
+        <!-- Sequence for Material Requisition (أذونات صرف المواد) -->
+        <record id="seq_contracting_material_requisition" model="ir.sequence">
+            <field name="name">Iraqi Contracting Material Requisition Sequence</field>
+            <field name="code">contracting.material.requisition</field>
+            <field name="prefix">REQ/%(year)s/</field>
+            <field name="padding">4</field>
+            <field name="company_id" eval="False"/>
+        </record>
+
+        <!-- Sequence for Hotel Daily Revenue (كشف إيرادات الفنادق اليومي) -->
+        <record id="seq_hotel_daily_revenue" model="ir.sequence">
+            <field name="name">Hotel Daily Revenue Sequence</field>
+            <field name="code">hotel.daily.revenue</field>
+            <field name="prefix">HDR/%(year)s/</field>
+            <field name="padding">4</field>
+            <field name="company_id" eval="False"/>
+        </record>
     </data>
 </odoo>

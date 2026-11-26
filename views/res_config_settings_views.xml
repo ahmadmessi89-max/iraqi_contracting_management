@@ -17,6 +17,10 @@
                             <field name="retention_payable_account_id"/>
                         </setting>
 
+                        <setting id="tax_retention_payable_setting" string="حساب الأمانات الضريبية (الهيئة العامة للضرائب)" help="تحديد الحساب المالي للأمانات الضريبية المستقطعة من دفعات مقاولي الباطن">
+                            <field name="tax_retention_payable_account_id"/>
+                        </setting>
+
                         <setting id="advance_payment_setting" string="حساب السلفة التشغيلية / الأولية" help="الحساب الوسيط لتسجيل السلفة التشغيلية الممنوحة واستردادها">
                             <field name="advance_payment_account_id"/>
                         </setting>
@@ -26,6 +30,10 @@
                                 <div class="row mt16">
                                     <label string="نسبة أمانات الصيانة الافتراضية (%)" for="contracting_retention_percent" class="col-lg-5 o_light_label"/>
                                     <field name="contracting_retention_percent" class="col-lg-3"/>
+                                </div>
+                                <div class="row mt8">
+                                    <label string="نسبة الاستقطاع الضريبي الافتراضية (%)" for="contracting_tax_deduction_percent" class="col-lg-5 o_light_label"/>
+                                    <field name="contracting_tax_deduction_percent" class="col-lg-3"/>
                                 </div>
                                 <div class="row mt8">
                                     <label string="نسبة استرداد السلفة التشغيلية (%)" for="contracting_advance_deduction_percent" class="col-lg-5 o_light_label"/>

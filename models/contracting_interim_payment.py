@@ -49,6 +49,13 @@ class ContractingInterimPayment(models.Model):
         tracking=True,
         help='الجهة المصروف لها أو منها السلفة (رب العمل في سلف المالك، أو المقاول الثانوي في ذرعات المقاولين الباطن).'
     )
+    subcontract_id = fields.Many2one(
+        'contracting.subcontract.agreement',
+        string='عقد مقاولة الباطن المرتبط',
+        domain="[('project_id', '=', project_id), ('subcontractor_id', '=', partner_id)]",
+        tracking=True,
+        help='عقد مقاولة الباطن المعتمد والمحدد لأسعار وبنود هذا المقاول الثانوي.'
+    )
     sequence_in_project = fields.Integer(
         string='تسلسل السلفة في المشروع',
         default=1,
@@ -145,6 +152,22 @@ class ContractingInterimPayment(models.Model):
         help='المبلغ المحتجز لحساب أمانات الصيانة.'
     )
 
+    # Tax Withholding (الاستقطاع الضريبي المباشر - العراق)
+    tax_deduction_percent = fields.Float(
+        string='نسبة الاستقطاع الضريبي المباشر (%)',
+        default=lambda self: getattr(self.env.company, 'contracting_tax_deduction_percent', 2.7),
+        help='النسبة المئوية المستقطعة لحساب الأمانات الضريبية (الهيئة العامة للضرائب) لمقاولي الباطن.'
+    )
+    tax_deduction_amount = fields.Monetary(
+        string='مبلغ الاستقطاع الضريبي المباشر',
+        currency_field='currency_id',
+        compute='_compute_deductions',
+        store=True,
+        readonly=False,
+        tracking=True,
+        help='مبلغ الأمانات الضريبية المحتجزة لصالح الهيئة العامة للضرائب.'
+    )
+
     other_deductions_amount = fields.Monetary(
         string='استقطاعات وغرامات أخرى',
         currency_field='currency_id',
@@ -197,7 +220,7 @@ class ContractingInterimPayment(models.Model):
             record.previous_gross_amount = sum(record.line_ids.mapped('previous_amount'))
             record.current_gross_amount = sum(record.line_ids.mapped('current_amount'))
 
-    @api.depends('current_gross_amount', 'advance_deduction_percent', 'retention_percent', 'other_deductions_amount')
+    @api.depends('current_gross_amount', 'advance_deduction_percent', 'retention_percent', 'tax_deduction_percent', 'other_deductions_amount', 'ipc_type')
     def _compute_deductions(self):
         for record in self:
             # Advance Payment Amortization
@@ -212,9 +235,15 @@ class ContractingInterimPayment(models.Model):
             else:
                 record.retention_amount = 0.0
 
+            # Iraqi Tax Withholding (only on subcontractors)
+            if record.ipc_type == 'subcontractor' and record.tax_deduction_percent > 0:
+                record.tax_deduction_amount = (record.current_gross_amount * record.tax_deduction_percent) / 100.0
+            else:
+                record.tax_deduction_amount = 0.0
+
             # Net Payable
             record.net_payable_amount = record.current_gross_amount - (
-                record.advance_deduction_amount + record.retention_amount + record.other_deductions_amount
+                record.advance_deduction_amount + record.retention_amount + record.tax_deduction_amount + record.other_deductions_amount
             )
 
     @api.model_create_multi
@@ -227,18 +256,22 @@ class ContractingInterimPayment(models.Model):
         return super().create(vals_list)
 
     def action_load_boq_lines(self):
-        """Auto-populate IPC lines from Project BOQ with previous cumulative values."""
+        """Auto-populate IPC lines from Subcontract Agreement or Project BOQ with previous cumulative values."""
         self.ensure_one()
         if not self.project_id:
             raise UserError(_("يرجى اختيار المشروع أولاً!"))
 
         # Find previous approved IPC for this project to get previous quantities
-        last_ipc = self.search([
+        domain_prev = [
             ('project_id', '=', self.project_id.id),
             ('ipc_type', '=', self.ipc_type),
             ('state', 'in', ['approved', 'invoiced']),
             ('id', '!=', self.id)
-        ], order='date desc, id desc', limit=1)
+        ]
+        if self.subcontract_id:
+            domain_prev.append(('subcontract_id', '=', self.subcontract_id.id))
+
+        last_ipc = self.search(domain_prev, order='date desc, id desc', limit=1)
 
         prev_qty_map = {}
         if last_ipc:
@@ -250,24 +283,41 @@ class ContractingInterimPayment(models.Model):
         self.line_ids.unlink()
 
         lines_to_create = []
-        for boq in self.project_id.boq_line_ids.filtered(lambda b: b.state in ['confirmed', 'in_progress']):
-            prev_qty = prev_qty_map.get(boq.id, boq.cumulative_qty or 0.0)
-            lines_to_create.append((0, 0, {
-                'boq_id': boq.id,
-                'item_no': boq.item_no,
-                'name': boq.name,
-                'package_id': boq.package_id.id,
-                'uom_id': boq.uom_id.id,
-                'contract_qty': boq.revised_contract_qty,
-                'unit_price': boq.tender_unit_price,
-                'previous_qty': prev_qty,
-                'current_qty': 0.0,
-            }))
+
+        # If Subcontract Agreement is selected, populate from Subcontract lines
+        if self.subcontract_id and self.subcontract_id.line_ids:
+            for s_line in self.subcontract_id.line_ids:
+                prev_qty = prev_qty_map.get(s_line.boq_id.id, 0.0) if s_line.boq_id else 0.0
+                lines_to_create.append((0, 0, {
+                    'boq_id': s_line.boq_id.id if s_line.boq_id else False,
+                    'item_no': s_line.item_no,
+                    'name': s_line.name,
+                    'package_id': s_line.boq_id.package_id.id if s_line.boq_id else False,
+                    'uom_id': s_line.uom_id.id,
+                    'contract_qty': s_line.agreed_qty,
+                    'unit_price': s_line.subcontract_unit_price,
+                    'previous_qty': prev_qty,
+                    'current_qty': 0.0,
+                }))
+        else:
+            for boq in self.project_id.boq_line_ids.filtered(lambda b: b.state in ['confirmed', 'in_progress']):
+                prev_qty = prev_qty_map.get(boq.id, boq.cumulative_qty or 0.0)
+                lines_to_create.append((0, 0, {
+                    'boq_id': boq.id,
+                    'item_no': boq.item_no,
+                    'name': boq.name,
+                    'package_id': boq.package_id.id,
+                    'uom_id': boq.uom_id.id,
+                    'contract_qty': boq.revised_contract_qty,
+                    'unit_price': boq.tender_unit_price,
+                    'previous_qty': prev_qty,
+                    'current_qty': 0.0,
+                }))
 
         if lines_to_create:
             self.write({'line_ids': lines_to_create})
         else:
-            raise UserError(_("لم يتم العثور على بنود معتمدة في جدول الكميات لهذا المشروع!"))
+            raise UserError(_("لم يتم العثور على بنود معتمدة في جدول الكميات أو عقد مقاولة الباطن!"))
 
     # Workflow Actions
     def action_site_audit(self):
@@ -350,7 +400,19 @@ class ContractingInterimPayment(models.Model):
                 line_vals['account_id'] = retention_account.id
             invoice_lines.append((0, 0, line_vals))
 
-        # 4. Other deductions
+        # 4. Deduction Line: Iraqi Tax Withholding ("استقطاع الأمانات الضريبية")
+        if self.tax_deduction_amount > 0:
+            tax_account = getattr(company, 'tax_retention_payable_account_id', False)
+            tax_line_vals = {
+                'name': f"استقطاع الأمانات الضريبية المباشرة ({self.tax_deduction_percent}%) - السلفة رقم ({self.sequence_in_project})",
+                'quantity': 1.0,
+                'price_unit': -1.0 * self.tax_deduction_amount,
+            }
+            if tax_account:
+                tax_line_vals['account_id'] = tax_account.id
+            invoice_lines.append((0, 0, tax_line_vals))
+
+        # 5. Other deductions
         if self.other_deductions_amount > 0:
             invoice_lines.append((0, 0, {
                 'name': f"استقطاعات وغرامات أخرى: {self.other_deductions_note or 'استقطاعات موقعية'}",

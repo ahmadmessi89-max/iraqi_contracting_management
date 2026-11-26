@@ -15,6 +15,11 @@ class ResCompany(models.Model):
         string='حساب أمانات الصيانة الدائنة (المقاولين الثانويين)',
         help='الحساب المالي المستخدم لتسجيل تأمينات الصيانة المحتجزة على المقاولين الثانويين لحين التسليم النهائي.'
     )
+    tax_retention_payable_account_id = fields.Many2one(
+        'account.account',
+        string='حساب الأمانات الضريبية المستقطعة (الهيئة العامة للضرائب)',
+        help='الحساب المالي لتسجيل الأمانات الضريبية المحتجزة من دفعات مقاولي الباطن لحين تزويد براءة الذمة.'
+    )
     advance_payment_account_id = fields.Many2one(
         'account.account',
         string='حساب السلفة التشغيلية / الأولية',
@@ -24,6 +29,11 @@ class ResCompany(models.Model):
         string='نسبة استقطاع أمانات الصيانة الافتراضية (%)',
         default=10.0,
         help='النسبة الافتراضية المحددة في العقود الحكومية العراقية لأمانات الصيانة وحسن التنفيذ (غالباً 5% أو 10%).'
+    )
+    contracting_tax_deduction_percent = fields.Float(
+        string='نسبة الاستقطاع الضريبي الافتراضية (%)',
+        default=2.7,
+        help='نسبة الأمانات الضريبية القانونية على المقاولات والتجهيز (عادة 2.7% إلى 3.3%).'
     )
     contracting_advance_deduction_percent = fields.Float(
         string='نسبة استرداد السلفة التشغيلية الافتراضية (%)',
@@ -60,6 +70,11 @@ class ResConfigSettings(models.TransientModel):
         readonly=False,
         string='حساب أمانات الصيانة الدائنة (المقاولين الثانويين)'
     )
+    tax_retention_payable_account_id = fields.Many2one(
+        related='company_id.tax_retention_payable_account_id',
+        readonly=False,
+        string='حساب الأمانات الضريبية المستقطعة (الهيئة العامة للضرائب)'
+    )
     advance_payment_account_id = fields.Many2one(
         related='company_id.advance_payment_account_id',
         readonly=False,
@@ -69,6 +84,11 @@ class ResConfigSettings(models.TransientModel):
         related='company_id.contracting_retention_percent',
         readonly=False,
         string='نسبة استقطاع أمانات الصيانة الافتراضية (%)'
+    )
+    contracting_tax_deduction_percent = fields.Float(
+        related='company_id.contracting_tax_deduction_percent',
+        readonly=False,
+        string='نسبة الاستقطاع الضريبي الافتراضية (%)'
     )
     contracting_advance_deduction_percent = fields.Float(
         related='company_id.contracting_advance_deduction_percent',
